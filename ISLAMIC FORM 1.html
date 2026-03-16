@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Maybank Form Processor v29.0</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        :root { --mb-gold: #FFBC00; --mb-dark: #231F20; --bg: #f8f9fa; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background: var(--bg); margin: 0; padding: 15px; color: #333; }
+        .wrapper { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 4px solid var(--mb-gold); margin-bottom: 25px; padding-bottom: 10px; }
+        .section { border: 1px solid #ddd; padding: 18px; border-radius: 8px; margin-bottom: 20px; position: relative; }
+        .section-title { position: absolute; top: -12px; left: 15px; background: var(--mb-gold); padding: 2px 10px; font-weight: bold; font-size: 12px; border-radius: 4px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+        .full { grid-column: span 2; }
+        label { display: block; font-size: 11px; font-weight: bold; color: #555; margin-bottom: 4px; text-transform: uppercase; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; outline: none; }
+        input:focus { border-color: var(--mb-gold); }
+        .check-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+        .btn-check { flex: 1; min-width: 90px; padding: 10px 5px; border: 1px solid #ccc; border-radius: 5px; cursor: pointer; font-size: 10px; background: #fff; font-weight: bold; }
+        .btn-check.active { background: var(--mb-gold); border-color: var(--mb-dark); color: #000; }
+        
+        /* 可视化流转样式 */
+        .flow-indicator { background: #fffbe6; border: 1px dashed #ffe58f; padding: 10px; border-radius: 5px; margin-top: 8px; font-family: monospace; font-size: 13px; }
+        .flow-line { display: block; margin-bottom: 4px; }
+        .flow-label { color: #888; font-weight: normal; margin-right: 10px; }
+        .split-word { color: #d43f3a; font-weight: bold; text-decoration: underline; }
+
+        .sig-area { border: 2px dashed #bbb; background: #fafafa; border-radius: 8px; margin-top: 10px; }
+        canvas { width: 100%; height: 160px; touch-action: none; display: block; }
+        .btn-main { width: 100%; padding: 20px; background: var(--mb-dark); color: var(--mb-gold); border: none; border-radius: 10px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="header">
+        <h2 style="margin:0">MAYBANK DIGITAL DATA ENTRY</h2>
+        <small>v29.1 - English Version with Auto-Flow Preview</small>
+    </div>
+
+    <div class="section">
+        <span class="section-title">1. Checklist & Booth</span>
+        <div class="grid">
+            <div class="full"><label>Upload PDF Template</label><input type="file" id="pdfUpload" accept=".pdf"></div>
+            <div><label>Full Name</label><input type="text" id="my_full_name" oninput="syncAll()"></div>
+            <div><label>IC/ID Number</label><input type="text" id="my_id" oninput="syncAll()"></div>
+            <div><label>Booth Location</label><input type="text" id="my_location"></div>
+            <div><label>Apply Date</label><input type="text" id="apply_date" placeholder="DD-MM-YYYY"></div>
+        </div>
+        <div class="grid" style="grid-template-columns: 1fr 1fr 1fr; margin-top:15px;">
+            <div><label>Payslip/EA/BE</label><div class="check-group" data-group="c1"><button class="btn-check" id="payslip_ea_be_yes" onclick="toggleSingle(this)">YES</button><button class="btn-check" id="payslip_ea_be_no" onclick="toggleSingle(this)">NO</button></div></div>
+            <div><label>Bank Statement</label><div class="check-group" data-group="c2"><button class="btn-check" id="bank_statement_yes" onclick="toggleSingle(this)">YES</button><button class="btn-check" id="bank_statement_no" onclick="toggleSingle(this)">NO</button></div></div>
+            <div><label>Others</label><div class="check-group" data-group="c3"><button class="btn-check" id="others_doc_yes" onclick="toggleSingle(this)">YES</button><button class="btn-check" id="others_doc_no" onclick="toggleSingle(this)">NO</button></div></div>
+        </div>
+        <div style="margin-top:10px;"><label>Other Document Name</label><input type="text" id="others_doc_name"></div>
+    </div>
+
+    <div class="section">
+        <span class="section-title">2. Application Remarks (Flow 40)</span>
+        <label>Enter Full Remarks</label>
+        <textarea rows="2" placeholder="Start typing here..." oninput="visualFlow(this.value, 'remark_1', 'remark_2', 40, 'v_rem')"></textarea>
+        <div class="flow-indicator" id="v_rem">
+            <span class="flow-line"><span class="flow-label">remark_1:</span> (Empty)</span>
+            <span class="flow-line"><span class="flow-label">remark_2:</span> (Empty)</span>
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="section-title">3. Islamic Cards Selection</span>
+        <div class="check-group">
+            <button class="btn-check" id="card_myimpactmaster" onclick="toggleBtn(this)">MyImpact Master</button>
+            <button class="btn-check" id="card_petronas_ikwan_gold" onclick="toggleBtn(this)">Petronas Gold</button>
+            <button class="btn-check" id="card_petronas_ikwan_platinium" onclick="toggleBtn(this)">Petronas Plat</button>
+            <button class="btn-check" id="card_master_Ikwan_gold" onclick="toggleBtn(this)">Master Ikhwan Gold</button>
+            <button class="btn-check" id="card_master_Ikwan_platinium" onclick="toggleBtn(this)">Master Ikhwan Plat</button>
+            <button class="btn-check" id="card_amex_ikwan" onclick="toggleBtn(this)">Amex Ikhwan</button>
+            <button class="btn-check" id="card_visa_infinite_ikwan" onclick="toggleBtn(this)">Visa Infinite</button>
+            <button class="btn-check" id="card_master_world_elite_ikwan" onclick="toggleBtn(this)">World Elite</button>
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="section-title">4. Personal Particulars</span>
+        <div class="check-group" data-group="title"><button class="btn-check" id="title_mr" onclick="toggleSingle(this)">MR</button><button class="btn-check" id="title_mdm" onclick="toggleSingle(this)">MDM</button><button class="btn-check" id="title_miss" onclick="toggleSingle(this)">MISS</button></div>
+        <div class="grid" style="margin-top:10px">
+            <div class="full"><label>Card Name (Max 19)</label><input type="text" id="my_name" maxlength="19"></div>
+            <div><label>Passport Number</label><input type="text" id="my_passport" oninput="syncAll()"></div>
+            <div><label>Date of Birth</label><input type="text" id="my_birthday_1"></div>
+            <div><label>Race</label><input type="text" id="my_race"></div>
+            <div><label>Nationality</label><div class="check-group" data-group="nat"><button class="btn-check" id="title_malaysian" onclick="toggleSingle(this)">MALAYSIAN</button><button class="btn-check" id="title_non_malaysian" onclick="toggleSingle(this)">NON-MALAYSIAN</button></div></div>
+            <div><label>Gender</label><div class="check-group" data-group="gen"><button class="btn-check" id="title_male" onclick="toggleSingle(this)">MALE</button><button class="btn-check" id="title_female" onclick="toggleSingle(this)">FEMALE</button></div></div>
+            <div><label>Marital Status</label><div class="check-group" data-group="mar"><button class="btn-check" id="title_single" onclick="toggleSingle(this)">SINGLE</button><button class="btn-check" id="title_married" onclick="toggleSingle(this)">MARRIED</button></div></div>
+        </div>
+
+        <div style="margin-top:15px">
+            <label>Home Address (Flow 35)</label>
+            <textarea rows="2" placeholder="Full residential address..." oninput="visualFlow(this.value, 'my_address_1', 'my_address_2', 35, 'v_home')"></textarea>
+            <div class="flow-indicator" id="v_home">
+                <span class="flow-line"><span class="flow-label">my_address_1:</span> (Empty)</span>
+                <span class="flow-line"><span class="flow-label">my_address_2:</span> (Empty)</span>
+            </div>
+            <div class="grid" style="margin-top:10px">
+                <input type="text" id="my_poscode" placeholder="Postcode">
+                <input type="text" id="my_city" placeholder="City">
+                <input type="text" id="my_state" placeholder="State">
+                <input type="text" id="my_phone_no" placeholder="Mobile Phone">
+                <div class="full"><input type="text" id="my_email_1" placeholder="Email (Max 30)" maxlength="30"></div>
+            </div>
+        </div>
+
+        <div class="grid" style="margin-top:15px">
+            <div><label>Residential Type</label><div class="check-group" data-group="res"><button class="btn-check" id="residential_own" onclick="toggleSingle(this)">OWN</button><button class="btn-check" id="residential_parent" onclick="toggleSingle(this)">PARENT</button><button class="btn-check" id="residential_other" onclick="toggleSingle(this)">OTHER</button></div></div>
+            <div><label>Education</label><div class="check-group" data-group="edu"><button class="btn-check" id="education_secondary" onclick="toggleSingle(this)">SEC</button><button class="btn-check" id="education_diploma" onclick="toggleSingle(this)">DIP</button><button class="btn-check" id="education_degree" onclick="toggleSingle(this)">DEG</button><button class="btn-check" id="education_master" onclick="toggleSingle(this)">MAS</button><button class="btn-check" id="education_profess" onclick="toggleSingle(this)">PROF</button></div></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="section-title">5. Employment</span>
+        <div class="check-group" data-group="biz"><button class="btn-check" id="sole_pro" onclick="toggleSingle(this)">SOLE PRO</button><button class="btn-check" id="sdn_bhd" onclick="toggleSingle(this)">SDN BHD</button><button class="btn-check" id="gov_work" onclick="toggleSingle(this)">GOV</button><button class="btn-check" id="mnc_plc" onclick="toggleSingle(this)">MNC/PLC</button><button class="btn-check" id="other_work" onclick="toggleSingle(this)">OTHER</button></div>
+        <div class="grid" style="margin-top:15px">
+            <div class="full"><label>Company Name</label><input type="text" id="company_name"></div>
+            <div class="full">
+                <label>Company Address (Flow 35)</label>
+                <textarea rows="2" placeholder="Full company address..." oninput="visualFlow(this.value, 'company_address1', 'company_address2', 35, 'v_co')"></textarea>
+                <div class="flow-indicator" id="v_co">
+                    <span class="flow-line"><span class="flow-label">company_address1:</span> (Empty)</span>
+                    <span class="flow-line"><span class="flow-label">company_address2:</span> (Empty)</span>
+                </div>
+            </div>
+            <input type="text" id="company_poscode" placeholder="Postcode">
+            <input type="text" id="company_city" placeholder="City">
+            <input type="text" id="company_state" placeholder="State">
+            <input type="text" id="company_contact_no" placeholder="Co. Phone">
+            <input type="text" id="company_nob" placeholder="Nature of Business">
+            <input type="text" id="company_position" placeholder="Position">
+            <input type="text" id="company_year" placeholder="Years Served">
+        </div>
+        <div class="grid" style="margin-top:15px">
+            <div><label>Terms</label><div class="check-group" data-group="term"><button class="btn-check" id="company_contract" onclick="toggleSingle(this)">CONTRACT</button><button class="btn-check" id="company_permanent" onclick="toggleSingle(this)">PERMANENT</button></div></div>
+            <div><label>Status</label><div class="check-group"><button class="btn-check" id="company_employed" onclick="toggleBtn(this)">EMPLOYED ✔</button></div></div>
+        </div>
+        <div class="check-group" data-group="etype" style="margin-top:10px;"><button class="btn-check" id="company_private_employed" onclick="toggleSingle(this)">PRIVATE</button><button class="btn-check" id="company_self_employed" onclick="toggleSingle(this)">SELF-EMPLOYED</button><button class="btn-check" id="company_gov_employed" onclick="toggleSingle(this)">GOV-EMPLOYED</button></div>
+        
+        <div class="grid" style="margin-top:15px">
+            <div><label>Gross Income</label><input type="text" id="income_gross"></div>
+            <div><label>Nett Income</label><input type="text" id="income_nett"></div>
+            <div class="full"><label>Card Delivery</label><div class="check-group" data-group="del"><button class="btn-check" id="send_home" onclick="toggleSingle(this)">SEND HOME</button><button class="btn-check" id="send_company" onclick="toggleSingle(this)">SEND COMPANY</button></div></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="section-title">6. FATCA / CRS</span>
+        <div class="grid">
+            <div class="full"><label>Country of Residence</label><input type="text" id="my_country" value="MALAYSIA"></div>
+            <input type="text" id="country_tin" placeholder="Country TIN">
+            <input type="text" id="number_tin" placeholder="Number TIN">
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="section-title">7. Signature</span>
+        <div class="sig-area"><canvas id="sigCanvas"></canvas></div>
+        <button class="btn-check" onclick="clearSig()" style="margin-top:5px; width:80px;">CLEAR</button>
+    </div>
+
+    <input type="hidden" id="remark_1"><input type="hidden" id="remark_2">
+    <input type="hidden" id="my_address_1"><input type="hidden" id="my_address_2">
+    <input type="hidden" id="company_address1"><input type="hidden" id="company_address2">
+    <input type="hidden" id="my_id_1"><input type="hidden" id="my_full_name_2"><input type="hidden" id="my_passport_id_2">
+
+    <button class="btn-main" onclick="processPDF()">GENERATE PDF FORM</button>
+</div>
+
+<script>
+    const checked = new Set();
+
+    // 可视化流转逻辑
+    function visualFlow(text, id1, id2, limit, viewId) {
+        const line1 = text.substring(0, limit);
+        const line2 = text.substring(limit, limit * 2);
+        
+        // 存储实际值
+        document.getElementById(id1).value = line1;
+        document.getElementById(id2).value = line2;
+
+        // 更新预览界面
+        const view = document.getElementById(viewId);
+        let line2Display = line2;
+        if(line2.length > 0) {
+            // 高亮显示 Line 2 的第一个单词或字符
+            const firstSpace = line2.indexOf(' ');
+            if(firstSpace > 0) {
+                line2Display = `<span class="split-word">${line2.substring(0, firstSpace)}</span>${line2.substring(firstSpace)}`;
+            } else {
+                line2Display = `<span class="split-word">${line2.charAt(0)}</span>${line2.substring(1)}`;
+            }
+        }
+
+        view.innerHTML = `
+            <span class="flow-line"><span class="flow-label">${id1}:</span> ${line1 || '(Empty)'}</span>
+            <span class="flow-line"><span class="flow-label">${id2}:</span> ${line2Display || '(Empty)'}</span>
+        `;
+    }
+
+    // 同步重复字段
+    function syncAll() {
+        const fn = document.getElementById('my_full_name').value;
+        const ic = document.getElementById('my_id').value;
+        const pp = document.getElementById('my_passport').value;
+        
+        document.getElementById('my_full_name_2').value = fn;
+        document.getElementById('my_id_1').value = ic;
+        document.getElementById('my_passport_id_2').value = ic || pp;
+    }
+
+    function toggleBtn(btn) {
+        btn.classList.toggle('active');
+        if(btn.classList.contains('active')) checked.add(btn.id);
+        else checked.delete(btn.id);
+    }
+
+    function toggleSingle(btn) {
+        const group = btn.parentElement.dataset.group;
+        btn.parentElement.querySelectorAll('.btn-check').forEach(b => {
+            b.classList.remove('active');
+            checked.delete(b.id);
+        });
+        btn.classList.add('active');
+        checked.add(btn.id);
+    }
+
+    // 画板逻辑
+    const canvas = document.getElementById('sigCanvas');
+    const ctx = canvas.getContext('2d');
+    let writing = false;
+    const getXY = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const x = e.touches ? e.touches[0].clientX : e.clientX;
+        const y = e.touches ? e.touches[0].clientY : e.clientY;
+        return [x - r.left, y - r.top];
+    }
+    canvas.addEventListener('mousedown', (e) => { writing=true; ctx.beginPath(); ctx.moveTo(...getXY(e)); });
+    canvas.addEventListener('mousemove', (e) => { if(writing) ctx.lineTo(...getXY(e)); ctx.stroke(); });
+    canvas.addEventListener('touchstart', (e) => { writing=true; ctx.beginPath(); ctx.moveTo(...getXY(e)); e.preventDefault(); });
+    canvas.addEventListener('touchmove', (e) => { if(writing) ctx.lineTo(...getXY(e)); ctx.stroke(); e.preventDefault(); });
+    window.addEventListener('mouseup', () => writing=false);
+    function clearSig() { ctx.clearRect(0,0,canvas.width,canvas.height); }
+
+    window.onload = () => {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 160;
+        ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    };
+
+    // 生成 PDF
+    async function processPDF() {
+        const file = document.getElementById('pdfUpload').files[0];
+        if(!file) return alert("Upload template first!");
+
+        const pdfDoc = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+        const form = pdfDoc.getForm();
+
+        // 文本字段列表
+        const texts = [
+            'my_full_name','my_id','my_location','others_doc_name','apply_date',
+            'remark_1','remark_2','my_name','my_id_1','my_passport','my_birthday_1','my_race',
+            'my_address_1','my_address_2','my_poscode','my_city','my_state','my_phone_no','my_email_1',
+            'company_name','company_address1','company_address2','company_poscode','company_city',
+            'company_state','company_contact_no','company_nob','company_position','company_year',
+            'income_gross','income_nett','my_country','my_passport_id_2','country_tin','number_tin',
+            'my_full_name_2'
+        ];
+
+        texts.forEach(tid => {
+            const val = document.getElementById(tid).value || "";
+            try { form.getTextField(tid).setText(val); } catch(e){}
+        });
+
+        // 勾选框
+        checked.forEach(cid => {
+            try { form.getCheckBox(cid).check(); } catch(e){}
+        });
+
+        // 签名
+        const sigImg = await pdfDoc.embedPng(canvas.toDataURL());
+        const pages = pdfDoc.getPages();
+        if(pages[5]) pages[5].drawImage(sigImg, { x: 235, y: 795, width: 80, height: 30 });
+        if(pages[9]) pages[9].drawImage(sigImg, { x: 125, y: 645, width: 80, height: 30 });
+
+        const bytes = await pdfDoc.save();
+        const blob = new Blob([bytes], {type:'application/pdf'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `Maybank_Form_${Date.now()}.pdf`;
+        link.click();
+    }
+</script>
+</body>
+</html>
